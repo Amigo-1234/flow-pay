@@ -1,37 +1,47 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { useBank } from "@/store/bank";
-import { PersonAvatar } from "./person-avatar";
+import { canGoBack } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
 
-/** Title row for tab screens. */
-export function ScreenTitle({ children }: { children: ReactNode }) {
-  const profile = useBank((s) => s.profile);
+export function ScreenTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <header className="flex items-center justify-between py-1.5">
-      <h1 className="text-[32px] leading-10 font-bold tracking-[-0.035em]">{children}</h1>
-      <Link href="/profile" aria-label="Profile and settings" className="press rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <PersonAvatar name={profile.name} image={profile.avatar} color="#1d211e" className="size-10" />
-      </Link>
+    <header className="flex min-h-14 items-center justify-between gap-4 py-1.5">
+      <h1 className="text-[30px] leading-10 font-bold tracking-[-0.03em]">{children}</h1>
+      {action}
     </header>
   );
 }
 
-/** Pushed screen with a back button. */
-export function SubScreen({ title, back, children }: { title: string; back: string; children: ReactNode }) {
+export function SectionTitle({ children, id, action }: { children: ReactNode; id?: string; action?: ReactNode }) {
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-4">
+      <h2 id={id} className="text-[20px] font-bold tracking-[-0.02em]">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+export function BackButton({ fallback, className }: { fallback: string; className?: string }) {
   const router = useRouter();
   return (
-    <div className="mx-auto max-w-xl px-5">
-      <button
-        type="button" aria-label="Back" onClick={() => router.push(back)}
-        className="press -ml-3 grid size-11 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <ArrowLeft className="size-6" />
-      </button>
-      <h1 className="mt-2 text-[32px] leading-10 font-bold tracking-[-0.035em]">{title}</h1>
+    <button
+      type="button" aria-label="Back" onClick={() => (canGoBack() ? router.back() : router.push(fallback))}
+      className={cn("press -ml-2.5 grid size-11 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring", className)}
+    >
+      <ArrowLeft className="size-6" />
+    </button>
+  );
+}
+
+/** Pushed screen with a back button. */
+export function SubScreen({ title, back, children, wide }: { title: string; back: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className={cn("mx-auto max-w-xl px-5", wide && "lg:max-w-3xl")}>
+      <BackButton fallback={back} />
+      <h1 className="mt-1 text-[30px] leading-10 font-bold tracking-[-0.03em]">{title}</h1>
       {children}
     </div>
   );

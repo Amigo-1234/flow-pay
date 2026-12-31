@@ -1,34 +1,52 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Copy } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { fullDate } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
+import { usePortfolio } from "@/hooks/use-portfolio";
+import { fullDate, timeLabel } from "@/lib/dates";
+import { mustAsset } from "@/lib/market/assets";
+import { formatMoney, formatSigned, formatUnits } from "@/lib/money";
 import type { Transaction } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useBank } from "@/store/bank";
+import { useAccount } from "@/store/account";
 import { useUi } from "@/store/ui";
 import { DetailRow } from "./detail-row";
 import { Sheet } from "./sheet";
-import { TransactionVisual, signedAmount, statusLabel } from "./transaction-visual";
+import { TransactionVisual, cashAmount, kindLabel, statusLabel, titleOf } from "./transaction-parts";
 
-const kindLabel: Record<Transaction["kind"], string> = {
-  sent: "Payment sent",
-  received: "Payment received",
-  deposit: "Added money",
-  withdrawal: "Withdrawal",
-  card: "Card purchase",
-  savings: "Savings transfer",
-};
+function WithdrawalProgress({ t }: { t: Transaction }) {
+  const done = t.status === "completed";
+  const steps = [
+    { label: "Requested", detail: timeLabel(t.createdAt), on: true },
+    { label: "Processing", detail: done ? "Done" : "Usually about a minute", on: true },
+    { label: "Completed", detail: done && t.settlesAt ? timeLabel(t.settlesAt) : "Next", on: done },
+  ];
+  return (
+    <ol className="mt-6 grid grid-cols-3" aria-label="Withdrawal status">
+      {steps.map((s, i) => (
+        <li key={s.label} className="relative text-center">
+          {i ? <span className={cn("absolute top-3 right-1/2 h-0.5 w-full transition-colors duration-500", s.on ? "bg-brand" : "bg-border")} aria-hidden /> : null}
+          <span className={cn("relative mx-auto grid size-6 place-items-center rounded-full transition-colors duration-500", s.on ? "bg-brand text-deep" : "bg-border")}>
+            {s.on && (i !== 1 || done) ? <Check className="size-3.5" strokeWidth={3.5} /> : <span className={cn("size-2 rounded-full bg-current", s.on && "animate-pulse")} />}
+          </span>
+          <span className="mt-1.5 block text-[14px] font-semibold">{s.label}</span>
+          <span className="block px-1 text-[13px] leading-tight text-muted-foreground">{s.detail}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function TransactionSheet() {
   const id = useUi((s) => s.transactionId);
   const setUi = useUi((s) => s.set);
   const pathname = usePathname();
-  const live = useBank((s) => s.transactions.find((t) => t.id === id));
+  const live = useAccount((s) => s.transactions.find((t) => t.id === id));
+  const { ledger } = usePortfolio();
   // Keeps the content in place while the sheet slides away.
   const [last, setLast] = useState<Transaction | undefined>();
   if (live && live !== last) setLast(live);
@@ -44,58 +62,58 @@ export function TransactionSheet() {
     }
   };
 
-  const again = (from: Transaction) => {
-    close();
-    setUi({ flow: { mode: "pay", amount: from.amount, contactId: from.contactId, note: from.note } });
-  };
+  const asset = t?.assetId ? mustAsset(t.assetId) : undefined;
+  const result = t ? ledger.saleResult.get(t.id) : undefined;
+  const trade = t?.kind === "buy" || t?.kind === "sell";
 
   return (
     <Sheet open={Boolean(live)} onClose={close} title="Transaction details" hideTitle key={pathname}>
       {t ? (
         <div>
           <div className="pt-3 text-center">
-            <TransactionVisual t={t} className="mx-auto size-[72px]" />
-            <p className="mt-3 text-[20px] font-bold tracking-tight">{t.title}</p>
-            {t.username ? <p className="text-[15px] text-muted-foreground">${t.username}</p> : null}
-            <p className="figure mt-3 text-[52px] leading-none">{signedAmount(t)}</p>
-            <p
-              className={cn(
-                "mt-3 inline-block rounded-full px-3 py-1 text-[14px] font-semibold",
-                t.status === "completed" ? "bg-brand text-on-brand"
-                : t.status === "failed" ? "bg-destructive/12 text-destructive" : "bg-muted",
-              )}
-            >
+            <TransactionVisual t={t} className="mx-auto size-16" />
+            <p className="mt-3 text-[18px] font-bold tracking-tight">{titleOf(t)}</p>
+            <p className="figure mt-2 text-[46px] leading-none">{cashAmount(t)}</p>
+            <p className={cn(
+              "mt-3 inline-block rounded-full px-3 py-1 text-[14px] font-semibold",
+              t.status === "completed" ? "bg-gain-soft text-gain" : t.status === "failed" ? "bg-loss-soft text-loss" : "bg-muted",
+            )}>
               {statusLabel[t.status]}
             </p>
             {t.failureReason ? <p className="mt-3 text-[15px] text-muted-foreground">{t.failureReason}</p> : null}
           </div>
+          {t.kind === "withdrawal" && (t.status === "pending" || t.settlesAt) && t.status !== "cancelled" ? <WithdrawalProgress t={t} /> : null}
           <dl className="mt-6 border-t pt-2">
             <DetailRow label="Type">{kindLabel[t.kind]}</DetailRow>
-            {t.note ? <DetailRow label="Note">{t.note}</DetailRow> : null}
+            {trade && asset ? (
+              <>
+                <DetailRow label="Units">{formatUnits(t.units!)} {asset.symbol}</DetailRow>
+                <DetailRow label="Simulated price">{formatMoney(t.price!)}</DetailRow>
+              </>
+            ) : null}
+            {result !== undefined ? (
+              <DetailRow label="Realized return"><span className={result >= 0 ? "text-gain" : "text-loss"}>{formatSigned(result)}</span></DetailRow>
+            ) : null}
+            {t.account ? <DetailRow label={t.kind === "deposit" ? "From" : "To"}>{t.account}</DetailRow> : null}
+            {t.kind === "transfer" ? <DetailRow label="From">{t.to === "reserve" ? "Available cash" : "Cash reserve"}</DetailRow> : null}
             <DetailRow label="Date">{fullDate(t.createdAt)}</DetailRow>
-            <DetailRow label={t.direction === "in" ? "From" : "Paid from"}>{t.source}</DetailRow>
-            <DetailRow label="Fee">{formatMoney(t.fee)}</DetailRow>
-            <DetailRow label="Demo reference">
+            <DetailRow label="Fees">{formatMoney(0)}</DetailRow>
+            <DetailRow label="Reference">
               <button type="button" onClick={() => copy(t.reference)} className="press -my-2 inline-flex items-center gap-1.5 py-2 font-medium" aria-label={`Copy reference ${t.reference}`}>
                 {t.reference} <Copy className="size-4 text-muted-foreground" />
               </button>
             </DetailRow>
           </dl>
           <p className="mt-3 rounded-2xl bg-muted px-4 py-3 text-[14px] text-muted-foreground">
-            Simulated transaction using virtual funds. This is not proof of a real payment.
+            Practice transaction with simulated funds. It is not proof of a real payment, trade or holding.
           </p>
           <div className="mt-4 grid gap-2.5">
             {t.status === "pending" ? (
-              <>
-                <Button size="xl" onClick={() => { useBank.getState().settlePending(t.id); toast.success("Marked as completed"); }}>
-                  Simulate completion
-                </Button>
-                <Button size="xl" variant="destructive" onClick={() => { useBank.getState().cancelPending(t.id); toast.success(`${formatMoney(t.amount)} returned to your balance`); }}>
-                  Cancel payment
-                </Button>
-              </>
-            ) : t.kind === "sent" ? (
-              <Button size="xl" onClick={() => again(t)}>{t.status === "failed" ? "Try again" : "Pay again"}</Button>
+              <Button size="xl" variant="destructive" onClick={() => { useAccount.getState().cancelPending(t.id); toast.success(`${formatMoney(t.amount)} returned to available cash`); }}>
+                Cancel withdrawal
+              </Button>
+            ) : asset && pathname !== `/asset/${asset.id}` ? (
+              <Button asChild size="xl"><Link href={`/asset/${asset.id}`}>View {asset.name}</Link></Button>
             ) : (
               <Button size="xl" variant="secondary" onClick={close}>Close</Button>
             )}

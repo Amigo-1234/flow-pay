@@ -2,12 +2,10 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { PersonAvatar } from "@/components/app/person-avatar";
 import { Button } from "@/components/ui/button";
 import { haptic } from "@/hooks/use-haptics";
 import { fullDate } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
-import type { Contact, MoneyRequest, Transaction } from "@/lib/types";
+import type { Transaction } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const PROCESSING_MS = 1700;
@@ -48,7 +46,7 @@ function StatusRing({ phase }: { phase: Phase }) {
           />
           <motion.path
             d={mark} fill="none" strokeWidth="8.5" strokeLinecap="round" strokeLinejoin="round"
-            className={phase === "failed" ? "stroke-background" : "stroke-brand"}
+            className={phase === "failed" ? "stroke-background" : "stroke-deep"}
             initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }}
             transition={{ delay: 0.32, duration: 0.38, ease: [0.3, 0.8, 0.3, 1], opacity: { delay: 0.32, duration: 0.01 } }}
           />
@@ -73,13 +71,19 @@ function Line({ label, children, i }: { label: string; children: ReactNode; i: n
   );
 }
 
+/** Processing, then the result. Runs the submission once the ring has turned. */
 export function OutcomeStage({
-  paying, contact, amount, receipt, onProcessed, onFinish,
+  receipt, onProcessed, working, headline, figure, badge, rows, onDone, onDetails,
 }: {
-  paying: boolean; contact: Contact; amount: number;
-  receipt: Transaction | MoneyRequest | null;
+  receipt: Transaction | null;
   onProcessed: () => void;
-  onFinish: (details: boolean) => void;
+  working: string;
+  headline: string;
+  figure: string;
+  badge?: ReactNode;
+  rows: [label: string, value: string][];
+  onDone: () => void;
+  onDetails: () => void;
 }) {
   const latest = useRef(onProcessed);
   useEffect(() => {
@@ -90,45 +94,32 @@ export function OutcomeStage({
     return () => clearTimeout(id);
   }, []);
 
-  const transaction = receipt && "kind" in receipt ? receipt : null;
   const phase: Phase = !receipt
     ? "processing"
-    : transaction?.status === "failed" ? "failed" : transaction?.status === "pending" ? "pending" : "success";
+    : receipt.status === "failed" ? "failed" : receipt.status === "pending" ? "pending" : "success";
   const failed = phase === "failed";
-  const first = contact.name.split(" ")[0];
 
   useEffect(() => {
     if (phase !== "processing") haptic(failed ? [30, 60, 30] : [10, 40, 24]);
   }, [phase, failed]);
 
-  const headline = {
-    processing: paying ? "Sending demo payment" : "Sending demo request",
-    success: paying ? `${first} has it` : `Asked ${first}`,
-    pending: "On its way",
-    failed: "Payment didn’t go through",
-  }[phase];
-  const note = transaction?.note ?? (receipt && "reason" in receipt ? receipt.reason : "");
-
   return (
     <motion.section
       className={cn(
         "absolute inset-0 z-10 flex flex-col pt-(--bar-top) transition-colors duration-500",
-        failed ? "bg-background text-foreground" : "bg-brand text-on-brand",
+        failed ? "bg-background text-foreground" : "bg-deep text-white",
       )}
-      initial={{ clipPath: "circle(0% at 50% 88%)" }}
-      animate={{ clipPath: "circle(150% at 50% 88%)" }}
+      initial={{ clipPath: "circle(0% at 50% 92%)" }}
+      animate={{ clipPath: "circle(150% at 50% 92%)" }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.55, ease: [0.5, 0, 0.2, 1] }}
     >
       <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-6 pb-[calc(var(--safe-bottom)+16px)]">
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto text-center">
-          <motion.div layout="position" transition={{ type: "spring", stiffness: 260, damping: 30 }}>
+          <motion.div layout="position" transition={{ type: "spring", stiffness: 260, damping: 30 }} className={failed ? "text-loss-line" : "text-brand"}>
             <StatusRing phase={phase} />
           </motion.div>
-          <motion.div
-            layout="position" transition={{ type: "spring", stiffness: 260, damping: 30 }}
-            className="mt-7 w-full" role="status" aria-live="polite"
-          >
+          <motion.div layout="position" transition={{ type: "spring", stiffness: 260, damping: 30 }} className="mt-7 w-full" role="status" aria-live="polite">
             <AnimatePresence mode="wait" initial={false}>
               <motion.p
                 key={phase} data-testid="outcome"
@@ -136,31 +127,21 @@ export function OutcomeStage({
                 transition={{ duration: 0.18 }}
                 className={cn("font-semibold", phase === "processing" ? "text-[18px]" : "text-[22px] tracking-tight")}
               >
-                {headline}
+                {phase === "processing" ? working : headline}
               </motion.p>
             </AnimatePresence>
           </motion.div>
 
           {receipt ? (
             <div className="mt-1 w-full">
-              <motion.p {...rise(0)} className="figure text-[clamp(44px,17vw,68px)] leading-[1.1]">
-                {formatMoney(amount)}
-              </motion.p>
-              <motion.div {...rise(1)} className="mt-3 inline-flex items-center gap-2.5">
-                <PersonAvatar name={contact.name} color={contact.color} className="size-8" />
-                <span className="text-[17px] font-semibold">{contact.name}</span>
-              </motion.div>
+              <motion.p {...rise(0)} className="figure text-[clamp(40px,14vw,60px)] leading-[1.15]">{figure}</motion.p>
+              {badge ? <motion.div {...rise(1)} className="mt-3 inline-flex items-center gap-2.5">{badge}</motion.div> : null}
               <dl className="mt-6 w-full border-t border-current/15 pt-3 text-left">
-                {note ? <Line label={paying ? "Note" : "Reason"} i={2}>{note}</Line> : null}
-                {failed ? <Line label="Taken from balance" i={3}>$0.00</Line> : null}
-                <Line label="Date" i={3}>{fullDate(receipt.createdAt)}</Line>
-                {transaction ? (
-                  <Line label="Demo reference" i={4}>
-                    <span data-testid="reference">{transaction.reference}</span>
-                  </Line>
-                ) : null}
-                <Line label="Type" i={5}>{paying ? "Simulated payment" : "Simulated request"}</Line>
+                {rows.map(([label, value], i) => <Line key={label} label={label} i={2 + i}>{value}</Line>)}
+                <Line label="Date" i={5}>{fullDate(receipt.createdAt)}</Line>
+                <Line label="Reference" i={6}><span data-testid="reference">{receipt.reference}</span></Line>
               </dl>
+              <motion.p {...rise(7)} className="mt-3 text-[14px] opacity-70">Practice transaction with simulated funds</motion.p>
             </div>
           ) : null}
         </div>
@@ -168,17 +149,8 @@ export function OutcomeStage({
         <div className="h-[124px] shrink-0 pt-2">
           {receipt ? (
             <motion.div {...rise(6)} className="grid gap-1">
-              <Button
-                size="xl" onClick={() => onFinish(false)}
-                className={failed ? "" : "bg-on-brand text-white hover:bg-on-brand/90"}
-              >
-                Done
-              </Button>
-              {paying ? (
-                <Button size="xl" variant="ghost" onClick={() => onFinish(true)} className="h-12 hover:bg-current/8 hover:text-current dark:hover:bg-current/8">
-                  View details
-                </Button>
-              ) : null}
+              <Button size="xl" onClick={onDone} className={failed ? "" : "bg-white text-deep hover:bg-white/90"}>Done</Button>
+              <Button size="xl" variant="ghost" onClick={onDetails} className="h-12 hover:bg-current/8 hover:text-current dark:hover:bg-current/8">View details</Button>
             </motion.div>
           ) : null}
         </div>

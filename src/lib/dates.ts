@@ -50,3 +50,11 @@ export function relative(ts: number) {
   const days = Math.max(1, daysAgo(ts));
   return days < 7 ? `${days}d ago` : shortDate(ts);
 }
+
+/** Label for a point on a chart, as precise as its timeframe allows. */
+export function chartTime(ts: number, range: string) {
+  const d = new Date(ts);
+  if (range === "1D") return `${daysAgo(ts) === 0 ? "Today" : "Yesterday"}, ${timeLabel(ts)}`;
+  if (range === "1W" || range === "1M") return `${shortDate(ts)}, ${timeLabel(ts)}`;
+  return d.toLocaleDateString(brand.locale, { month: "short", day: "numeric", year: "numeric" });
+}

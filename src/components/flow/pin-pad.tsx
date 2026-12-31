@@ -2,15 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useAnimationControls } from "framer-motion";
-import { Keypad, useKeyboardKeys } from "@/components/app/keypad";
+import { Keypad, useKeyboardKeys, type KeypadKey } from "@/components/app/keypad";
 import { Button } from "@/components/ui/button";
 import { brand } from "@/config/brand";
 import { haptic } from "@/hooks/use-haptics";
-import type { KeypadKey } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { useBank } from "@/store/bank";
+import { useAccount } from "@/store/account";
 
-/** Four-digit demo PIN entry. Used to authorise payments and to change the PIN. */
+/** Four-digit practice PIN entry. Authorises withdrawals and orders, and changes the PIN. */
 export function PinPad({
   title, subtitle, verify, onDone, onCancel, errorText = "That PIN is not right. Try again.", showHint = true,
 }: {
@@ -27,7 +26,7 @@ export function PinPad({
   const entered = useRef("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const shake = useAnimationControls();
-  const isDefault = useBank((s) => s.pin === brand.defaultPin);
+  const isDefault = useAccount((s) => s.pin === brand.defaultPin);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const update = (next: string) => {
@@ -36,7 +35,7 @@ export function PinPad({
   };
 
   const onKey = (key: KeypadKey) => {
-    if (locked.current || key === ".") return;
+    if (locked.current) return;
     if (key === "back") return update(entered.current.slice(0, -1));
     const next = entered.current + key;
     setError(false);
@@ -82,10 +81,10 @@ export function PinPad({
         </motion.div>
         <p role="alert" className="mt-5 h-6 text-[15px] font-semibold text-destructive">{error ? errorText : ""}</p>
         {showHint && isDefault ? (
-          <p className="text-[14px] text-muted-foreground">The demo PIN is {brand.defaultPin}</p>
+          <p className="text-[14px] text-muted-foreground">Your practice PIN is {brand.defaultPin}</p>
         ) : null}
       </div>
-      <Keypad onKey={onKey} decimal={false} keyClassName="h-[clamp(52px,9dvh,76px)]" />
+      <Keypad onKey={onKey} keyClassName="h-[clamp(52px,9dvh,76px)]" />
       {onCancel ? <Button size="xl" variant="ghost" className="mt-2" onClick={onCancel}>Cancel</Button> : null}
     </div>
   );

@@ -3,30 +3,25 @@
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Delete } from "lucide-react";
-import type { KeypadKey } from "@/lib/money";
 import { haptic } from "@/hooks/use-haptics";
 import { cn } from "@/lib/utils";
 
-const KEYS: KeypadKey[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back"];
+export type KeypadKey = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "back";
+
+const KEYS: (KeypadKey | null)[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", null, "0", "back"];
 
 /**
- * Numeric keypad. Responds on pointer-down so quick two-thumb typing never drops
+ * PIN keypad. Responds on pointer-down so quick two-thumb typing never drops
  * a digit; click is only used for keyboard and assistive-technology activation.
  */
 export function Keypad({
-  onKey, onClear, decimal = true, disabled, className, keyClassName,
+  onKey, disabled, className, keyClassName,
 }: {
   onKey: (key: KeypadKey) => void;
-  onClear?: () => void;
-  decimal?: boolean;
   disabled?: boolean;
   className?: string;
   keyClassName?: string;
 }) {
-  const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const release = () => clearTimeout(hold.current);
-  useEffect(() => release, []);
-
   const press = (key: KeypadKey) => {
     haptic();
     onKey(key);
@@ -35,25 +30,21 @@ export function Keypad({
   return (
     <div className={cn("grid grid-cols-3 select-none", className)} role="group" aria-label="Number keypad">
       {KEYS.map((key) =>
-        key === "." && !decimal ? (
-          <span key={key} />
+        key === null ? (
+          <span key="gap" />
         ) : (
           <motion.button
             key={key}
             type="button"
             disabled={disabled}
-            aria-label={key === "back" ? "Delete" : key === "." ? "Decimal point" : key}
+            aria-label={key === "back" ? "Delete" : key}
             whileTap="pressed"
             initial="rest"
             animate="rest"
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               press(key);
-              if (key === "back" && onClear) hold.current = setTimeout(onClear, 480);
             }}
-            onPointerUp={release}
-            onPointerLeave={release}
-            onPointerCancel={release}
             onClick={(e) => e.detail === 0 && press(key)}
             onContextMenu={(e) => e.preventDefault()}
             className={cn(
@@ -72,7 +63,7 @@ export function Keypad({
               variants={{ rest: { scale: 1 }, pressed: { scale: 0.82 } }}
               transition={{ type: "spring", stiffness: 700, damping: 24 }}
             >
-              {key === "back" ? <Delete className="size-7" strokeWidth={2} /> : key === "." ? <span className="block size-[7px] rounded-full bg-current" /> : key}
+              {key === "back" ? <Delete className="size-7" strokeWidth={2} /> : key}
             </motion.span>
           </motion.button>
         ),
@@ -84,7 +75,7 @@ export function Keypad({
 /** Routes physical keyboard input to a keypad, ignoring text fields. */
 export function useKeyboardKeys(
   enabled: boolean,
-  handlers: { onKey: (k: KeypadKey) => void; onEnter?: () => void; onEscape?: () => void },
+  handlers: { onKey: (k: KeypadKey) => void; onEscape?: () => void },
 ) {
   const latest = useRef(handlers);
   useEffect(() => {
@@ -96,11 +87,8 @@ export function useKeyboardKeys(
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement;
       if (target.closest("input, textarea, [contenteditable]")) return;
-      if (/^[0-9.]$/.test(e.key)) latest.current.onKey(e.key as KeypadKey);
-      else if (e.key === ",") latest.current.onKey(".");
+      if (/^[0-9]$/.test(e.key)) latest.current.onKey(e.key as KeypadKey);
       else if (e.key === "Backspace") latest.current.onKey("back");
-      // Let Enter activate a focused button instead of also submitting.
-      else if (e.key === "Enter" && !target.closest("button, a")) latest.current.onEnter?.();
       else if (e.key === "Escape") latest.current.onEscape?.();
       else return;
       e.preventDefault();

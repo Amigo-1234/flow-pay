@@ -1,12 +1,9 @@
-import type { Cents } from "./money";
+import type { Cents, Units } from "./money";
 
 export type ThemePreference = "light" | "dark" | "system";
-export type CardTheme = "midnight" | "emerald" | "pearl" | "purple";
-export type Outcome = "success" | "pending" | "failed";
 
 export interface Profile {
   name: string;
-  username: string;
   email: string;
   phone: string;
   city: string;
@@ -14,65 +11,40 @@ export interface Profile {
   avatar: string | null;
 }
 
-export interface Contact {
-  id: string;
-  name: string;
-  username: string;
-  email: string;
-  phone: string;
-  color: string;
-  custom?: boolean;
-}
-
 export type TransactionKind =
-  | "sent"
-  | "received"
   | "deposit"
   | "withdrawal"
-  | "card"
-  | "savings";
+  | "buy"
+  | "sell"
+  | "dividend"
+  | "interest"
+  | "transfer";
 export type TransactionStatus = "completed" | "pending" | "failed" | "cancelled";
-export type SpendCategory =
-  | "Friends & family"
-  | "Food & drink"
-  | "Groceries"
-  | "Transport"
-  | "Shopping"
-  | "Bills & subscriptions";
 
+/**
+ * One line of the portfolio ledger. Cash, holdings and every return figure are
+ * derived by replaying these, so nothing can drift out of agreement.
+ */
 export interface Transaction {
   id: string;
   reference: string;
   kind: TransactionKind;
-  direction: "in" | "out";
   status: TransactionStatus;
   amount: Cents;
-  fee: Cents;
-  title: string;
-  username?: string;
-  contactId?: string;
-  color?: string;
-  note?: string;
-  category?: SpendCategory;
+  createdAt: number;
+  assetId?: string;
+  units?: Units;
+  price?: Cents;
+  /** Funding or destination account for deposits and withdrawals. */
+  account?: string;
+  /** Direction of a transfer between investing cash and the reserve. */
+  to?: "reserve" | "cash";
+  /** When a pending withdrawal completes. */
+  settlesAt?: number;
   failureReason?: string;
-  source: string;
-  createdAt: number;
 }
 
-export interface MoneyRequest {
-  id: string;
-  contactId: string;
-  name: string;
-  username: string;
-  color: string;
-  amount: Cents;
-  reason: string;
-  status: "pending" | "accepted" | "declined" | "cancelled";
-  createdAt: number;
-  resolvedAt?: number;
-}
-
-export type NotificationTopic = "payments" | "requests" | "card" | "account";
+export type NotificationTopic = "orders" | "funding" | "income" | "account";
 export interface AppNotification {
   id: string;
   topic: NotificationTopic;
@@ -83,16 +55,6 @@ export interface AppNotification {
   transactionId?: string;
 }
 
-export interface CardSettings {
-  theme: CardTheme;
-  frozen: boolean;
-  dailyLimit: Cents;
-  purchaseLimit: Cents;
-  online: boolean;
-  contactless: boolean;
-  international: boolean;
-}
-
 export interface Settings {
   theme: ThemePreference;
   haptics: boolean;
@@ -100,5 +62,6 @@ export interface Settings {
   notifications: Record<NotificationTopic, boolean>;
   hideBalanceOnOpen: boolean;
   hideAmounts: boolean;
-  requirePin: boolean;
+  /** Withdrawals always ask for the PIN; this adds it to orders. */
+  pinForOrders: boolean;
 }

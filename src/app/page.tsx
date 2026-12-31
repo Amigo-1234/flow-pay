@@ -1,5 +1,5 @@
-import { MoneyScreen } from "@/components/money/money-screen";
+import { HomeScreen } from "@/components/home/home-screen";
 
 export default function Page() {
-  return <MoneyScreen />;
+  return <HomeScreen />;
 }

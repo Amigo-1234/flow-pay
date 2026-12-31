@@ -2,32 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CreditCard, HandCoins, ShieldCheck, Wallet } from "lucide-react";
+import { ArrowLeftRight, ChartCandlestick, Coins, ShieldCheck } from "lucide-react";
 import { SubScreen } from "@/components/app/screen";
 import { relative } from "@/lib/dates";
 import type { AppNotification } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useBank } from "@/store/bank";
+import { useAccount } from "@/store/account";
 import { useUi } from "@/store/ui";
 
-const icons = { payments: Wallet, requests: HandCoins, card: CreditCard, account: ShieldCheck };
+const icons = { orders: ChartCandlestick, funding: ArrowLeftRight, income: Coins, account: ShieldCheck };
 
 export function NotificationsScreen() {
   const router = useRouter();
-  const notifications = useBank((s) => s.notifications);
-  const transactions = useBank((s) => s.transactions);
+  const notifications = useAccount((s) => s.notifications);
+  const transactions = useAccount((s) => s.transactions);
   const setUi = useUi((s) => s.set);
   // Remember what was new on arrival, since opening the screen marks all as read.
   const [fresh] = useState(() => new Set(notifications.filter((n) => !n.read).map((n) => n.id)));
-  useEffect(() => useBank.getState().markAllRead(), []);
+  useEffect(() => useAccount.getState().markAllRead(), []);
 
   const open = (n: AppNotification) => {
     if (n.transactionId && transactions.some((t) => t.id === n.transactionId)) return setUi({ transactionId: n.transactionId });
-    if (n.topic === "requests") {
-      setUi({ activityView: "requests" });
-      return router.push("/activity");
-    }
-    router.push(n.topic === "card" ? "/card" : "/profile");
+    router.push(n.topic === "account" ? "/profile" : "/activity");
   };
 
   return (
@@ -41,7 +37,7 @@ export function NotificationsScreen() {
               key={n.id} type="button" onClick={() => open(n)}
               className="-mx-3 flex w-[calc(100%+24px)] items-start gap-3 rounded-2xl px-3 py-3 text-left outline-none hover:bg-muted/60 focus-visible:bg-muted active:bg-muted"
             >
-              <span className={cn("grid size-12 shrink-0 place-items-center rounded-full", fresh.has(n.id) ? "bg-brand text-on-brand" : "bg-muted")}>
+              <span className={cn("grid size-12 shrink-0 place-items-center rounded-full", fresh.has(n.id) ? "bg-gain-soft text-gain" : "bg-muted")}>
                 <Icon className="size-5" />
               </span>
               <span className="min-w-0 flex-1">

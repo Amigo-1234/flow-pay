@@ -1,56 +1,67 @@
 import { brand } from "@/config/brand";
 
-/** All amounts in the app are integer cents. Floats never touch a balance. */
+/** All money in the app is integer cents. Floats never touch a balance. */
 export type Cents = number;
+/** Asset units are integers scaled by 1e8, enough precision for fractional bitcoin. */
+export type Units = number;
+export const UNIT = 100_000_000;
 
 export const MAX_INTEGER_DIGITS = 7;
 
-const formatter = new Intl.NumberFormat(brand.locale, {
-  style: "currency",
-  currency: brand.currency,
+const money = new Intl.NumberFormat(brand.locale, { style: "currency", currency: brand.currency });
+const whole = new Intl.NumberFormat(brand.locale, {
+  style: "currency", currency: brand.currency, maximumFractionDigits: 0,
 });
-const wholeFormatter = new Intl.NumberFormat(brand.locale, {
-  style: "currency",
-  currency: brand.currency,
-  maximumFractionDigits: 0,
+const compact = new Intl.NumberFormat(brand.locale, {
+  style: "currency", currency: brand.currency, notation: "compact", maximumFractionDigits: 2,
 });
+const percent = new Intl.NumberFormat(brand.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function formatMoney(cents: Cents) {
-  return formatter.format(cents / 100);
+export const formatMoney = (cents: Cents) => money.format(cents / 100);
+export const formatShort = (cents: Cents) =>
+  cents % 100 === 0 ? whole.format(cents / 100) : money.format(cents / 100);
+export const formatCompact = (dollars: number) => compact.format(dollars);
+
+const sign = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
+export const formatSigned = (cents: Cents) => `${sign(cents)}${formatMoney(Math.abs(cents))}`;
+/** Takes a ratio: 0.0262 becomes "2.62%". */
+export const formatPercent = (ratio: number) => `${percent.format(Math.abs(ratio) * 100)}%`;
+export const formatSignedPercent = (ratio: number) => `${sign(Math.round(ratio * 10_000))}${formatPercent(ratio)}`;
+
+export function formatUnits(units: Units) {
+  const n = units / UNIT;
+  const digits = n >= 1000 ? 2 : n >= 1 ? 4 : 6;
+  return n.toLocaleString(brand.locale, { maximumFractionDigits: digits });
 }
 
-/** Drops ".00" when there are no cents, for large friendly figures. */
-export function formatShort(cents: Cents) {
-  return cents % 100 === 0 ? wholeFormatter.format(cents / 100) : formatter.format(cents / 100);
+export const valueOf = (units: Units, price: Cents): Cents => Math.round((units / UNIT) * price);
+export const unitsFor = (amount: Cents, price: Cents): Units => Math.floor((amount / price) * UNIT);
+
+/** Parses typed text such as "1,234.5" to an integer with the given number of decimals. */
+export function parseScaled(raw: string, decimals: number): number {
+  const [int = "", fraction = ""] = raw.replace(/[^\d.]/g, "").split(".");
+  return Number(int || "0") * 10 ** decimals + Number((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
 }
 
-/** Parses keypad text such as "1234.5" using integer maths only. */
-export function parseCents(raw: string): Cents {
-  const [whole = "", fraction = ""] = raw.replace(/[^\d.]/g, "").split(".");
-  return Number(whole || "0") * 100 + Number((fraction + "00").slice(0, 2));
+export function scaledToRaw(value: number, decimals: number): string {
+  const base = 10 ** decimals;
+  const rest = value % base;
+  const int = String(Math.floor(value / base));
+  return rest === 0 ? int : `${int}.${String(rest).padStart(decimals, "0").replace(/0+$/, "")}`;
 }
 
-export function centsToRaw(cents: Cents): string {
-  const whole = Math.floor(cents / 100);
-  const rest = cents % 100;
-  return rest === 0 ? String(whole) : `${whole}.${String(rest).padStart(2, "0")}`;
+/** Keeps only what is allowed in an amount field, or returns null to reject the edit. */
+export function cleanAmount(text: string, decimals: number): string | null {
+  const raw = text.replace(/[^\d.]/g, "");
+  if (!new RegExp(`^\\d*(\\.\\d{0,${decimals}})?$`).test(raw)) return null;
+  const [int, fraction] = raw.split(".");
+  const trimmed = int.replace(/^0+(?=\d)/, "");
+  if (trimmed.length > MAX_INTEGER_DIGITS) return null;
+  return fraction === undefined ? trimmed : `${trimmed || "0"}.${fraction}`;
 }
 
-/** Adds separators and the symbol while preserving a half-typed decimal. */
-export function formatRaw(raw: string): string {
-  const [whole, fraction] = raw.split(".");
-  const grouped = (whole || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `$${grouped}${fraction === undefined ? "" : `.${fraction}`}`;
-}
-
-export type KeypadKey = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "." | "back";
-
-/** Returns the next keypad value, or null when the key is not allowed. */
-export function applyKey(raw: string, key: KeypadKey): string | null {
-  if (key === "back") return raw.length <= 1 ? (raw === "0" ? null : "0") : raw.slice(0, -1);
-  if (key === ".") return raw.includes(".") ? null : `${raw}.`;
-  const [whole, fraction] = raw.split(".");
-  if (fraction !== undefined) return fraction.length >= 2 ? null : raw + key;
-  if (raw === "0") return key === "0" ? null : key;
-  return whole.length >= MAX_INTEGER_DIGITS ? null : raw + key;
+/** Adds thousands separators while preserving a half-typed decimal. */
+export function groupDigits(raw: string): string {
+  const [int, fraction] = raw.split(".");
+  return `${int.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${fraction === undefined ? "" : `.${fraction}`}`;
 }

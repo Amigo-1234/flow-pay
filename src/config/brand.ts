@@ -4,18 +4,17 @@
  * After changing colours or the logo, run `npm run icons` to rebuild the PWA icons.
  */
 export const brand = {
-  name: "FlowPay",
-  tagline: "Digital dollars, minus the noise.",
-  description: "An interactive digital dollar banking prototype using virtual funds only.",
-  demoLabel: "Demo • Virtual funds",
+  name: "Flowvest",
+  tagline: "Build wealth with a clear view.",
+  description: "Practice building a dollar investment portfolio with simulated prices and funds.",
+  /** Shown on every screen. Keep it: it tells people no real money is involved. */
+  practiceLabel: "Practice portfolio",
 
   colors: {
-    /** Primary brand colour. */
-    primary: "#00D64F",
-    /** Text and icons placed on top of the primary colour. */
-    onPrimary: "#04140A",
-    /** Primary colour as text on white, darkened so it stays readable. */
-    primaryText: "#007A2E",
+    /** Growth accent: charts, highlights, active states. */
+    primary: "#00B86B",
+    /** Main actions and brand surfaces. */
+    deep: "#063D2B",
   },
 
   /** Logo mark, drawn in a 24x24 box and filled with the current text colour. */
@@ -26,8 +25,8 @@ export const brand = {
 
   currency: "USD",
   locale: "en-US",
-  /** localStorage key. Changing it starts everyone on a fresh demo account. */
-  storageKey: "flowpay-demo",
-  referencePrefix: "DEMO",
+  /** localStorage key. Changing it starts everyone on a fresh practice portfolio. */
+  storageKey: "flowvest-practice",
+  referencePrefix: "PRACTICE",
   defaultPin: "1234",
 } as const;

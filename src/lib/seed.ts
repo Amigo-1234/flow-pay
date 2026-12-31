@@ -1,242 +1,150 @@
-import { DAY } from "./dates";
 import { brand } from "@/config/brand";
-import type {
-  AppNotification,
-  CardSettings,
-  Contact,
-  MoneyRequest,
-  Profile,
-  Settings,
-  Transaction,
-} from "./types";
+import { DAY } from "./dates";
+import { priceAt } from "./market/engine";
+import { UNIT, unitsFor, valueOf, type Cents } from "./money";
+import type { AppNotification, Profile, Settings, Transaction } from "./types";
 
-/** Everything here is fictional. Phone numbers use the reserved 555-01xx range. */
-
-export const STARTING_BALANCE = 1_285_075;
-export const STARTING_SAVINGS = 240_000;
-export const STARTING_GOAL = 500_000;
-
-export const AVATAR_COLORS = [
-  "#1F5FFF", "#C2256B", "#7A3FF2", "#B54708", "#0B7A75",
-  "#C4320A", "#3B4CCA", "#8A3FFC", "#2E6B30", "#A8326E",
-];
+/** Everything here is fictional. The phone number uses the reserved 555-01xx range. */
 
 export const seedProfile: Profile = {
   name: "Idris Muftau",
-  username: "amigo",
-  email: "amigo@flowpay.example",
+  email: "idris@example.com",
   phone: "(555) 010-0100",
   city: "Atlanta, GA",
   avatar: null,
-};
-
-const people: [string, string][] = [
-  ["Maya Okafor", "mayaok"],
-  ["Jordan Ellis", "jellis"],
-  ["Sofia Reyes", "sofireyes"],
-  ["Marcus Bennett", "marcusb"],
-  ["Priya Nair", "priyan"],
-  ["Tyler Brooks", "tbrooks"],
-  ["Amara Johnson", "amaraj"],
-  ["Daniel Kim", "dkim"],
-  ["Chloe Martin", "chlomartin"],
-  ["Kwame Asante", "kwame"],
-  ["Hannah Weiss", "hweiss"],
-  ["Luis Ortega", "luisortega"],
-  ["Zoe Campbell", "zoec"],
-  ["Ethan Park", "ethanpark"],
-  ["Nia Walker", "niawalks"],
-  ["Oliver Grant", "ogrant"],
-  ["Leila Haddad", "leilah"],
-  ["Caleb Foster", "calebf"],
-];
-
-export const seedContacts: Contact[] = people.map(([name, username], i) => ({
-  id: `c-${username}`,
-  name,
-  username,
-  email: `${name.toLowerCase().replace(" ", ".")}@example.com`,
-  phone: `(555) 010-01${String(i + 11).padStart(2, "0")}`,
-  color: AVATAR_COLORS[i % AVATAR_COLORS.length],
-}));
-
-export const seedRecents = ["c-mayaok", "c-marcusb", "c-sofireyes", "c-dkim", "c-niawalks", "c-jellis"];
-
-export const seedCard: CardSettings = {
-  theme: "midnight",
-  frozen: false,
-  dailyLimit: 200_000,
-  purchaseLimit: 100_000,
-  online: true,
-  contactless: true,
-  international: false,
 };
 
 export const seedSettings: Settings = {
   theme: "light",
   haptics: true,
   reduceMotion: false,
-  notifications: { payments: true, requests: true, card: true, account: true },
+  notifications: { orders: true, funding: true, income: true, account: true },
   hideBalanceOnOpen: false,
   hideAmounts: false,
-  requirePin: true,
+  pinForOrders: false,
 };
 
-export const BALANCE_SOURCE = `${brand.name} balance`;
-export const BANK_SOURCE = "Demo Bank •• 0000";
-export const CARD_SOURCE = "Virtual card •• 2026";
+export const seedWatchlist = ["googl", "qqq", "sol", "xag"];
+export const seedViewed = ["nvda", "btc", "voo", "googl"];
 
-type Row = [
-  daysAgo: number,
-  hour: number,
-  minute: number,
-  kind: Transaction["kind"],
-  who: string,
-  cents: number,
-  note?: string,
-  category?: Transaction["category"],
-  status?: Transaction["status"],
-];
+export const fundingSources = [
+  { id: "checking", name: "Practice checking", detail: "Ending 0000" },
+  { id: "savings", name: "Practice savings", detail: "Ending 0001" },
+  { id: "wire", name: "Practice wire", detail: "Ending 0002" },
+] as const;
+
+type Row =
+  | [days: number, kind: "deposit" | "withdrawal", amount: Cents, account: string]
+  | [days: number, kind: "buy", assetId: string, amount: Cents]
+  | [days: number, kind: "sell", assetId: string, portion: number]
+  | [days: number, kind: "dividend" | "interest", assetId: string, amount: Cents]
+  | [days: number, kind: "transfer", amount: Cents];
+
+const CHECKING = "Practice checking, ending 0000";
+const SAVINGS = "Practice savings, ending 0001";
 
 const rows: Row[] = [
-  [0, 0, 6, "card", "Corner Bakehouse", 1_185, "In store", "Food & drink"],
-  [1, 19, 42, "sent", "mayaok", 4_250, "Dinner at Lucia's", "Friends & family"],
-  [1, 13, 5, "card", "Greenway Market", 6_738, "In store", "Groceries"],
-  [2, 21, 14, "received", "marcusb", 12_000, "Concert tickets"],
-  [2, 8, 31, "card", "Metro Transit", 275, "Contactless", "Transport"],
-  [3, 17, 20, "sent", "dkim", 6_000, "Pickup league fees", "Friends & family", "pending"],
-  [4, 12, 48, "card", "Noodle Theory", 2_340, "In store", "Food & drink"],
-  [5, 9, 0, "deposit", "Demo Bank", 150_000, "Added from bank"],
-  [6, 20, 11, "sent", "sofireyes", 3_500, "Birthday gift for Ana", "Friends & family"],
-  [7, 15, 27, "card", "Northline Outfitters", 12_899, "Online", "Shopping"],
-  [8, 10, 3, "received", "niawalks", 2_800, "Brunch"],
-  [9, 18, 55, "card", "Greenway Market", 8_412, "In store", "Groceries"],
-  [10, 7, 45, "card", "Skylark Mobile", 4_500, "Online", "Bills & subscriptions"],
-  [11, 22, 9, "sent", "tbrooks", 25_000, "Deposit for the cabin", "Friends & family", "failed"],
-  [12, 14, 36, "withdrawal", "Demo Bank", 30_000, "Moved to bank"],
-  [13, 11, 18, "sent", "jellis", 5_725, "Utilities, my half", "Friends & family"],
-  [14, 9, 0, "received", "hweiss", 86_000, "Logo project, final invoice"],
-  [15, 19, 2, "card", "Paper Moon Cinema", 3_150, "Online", "Shopping"],
-  [16, 8, 24, "card", "Citrine Coffee", 640, "Contactless", "Food & drink"],
-  [17, 16, 40, "sent", "amaraj", 8_000, "Studio time", "Friends & family"],
-  [18, 12, 12, "card", "Swift Cab", 1_865, "Online", "Transport"],
-  [19, 9, 0, "deposit", "Demo Bank", 150_000, "Added from bank"],
-  [20, 20, 33, "received", "luisortega", 4_400, "Split the groceries"],
-  [21, 13, 50, "card", "Greenway Market", 7_106, "In store", "Groceries"],
-  [22, 18, 7, "sent", "mayaok", 2_200, "Taxi home", "Friends & family"],
-  [23, 10, 29, "card", "Loop Streaming", 1_599, "Online", "Bills & subscriptions"],
-  [24, 21, 45, "card", "Taqueria Sol", 2_975, "In store", "Food & drink"],
-  [25, 17, 16, "savings", "Savings", 20_000, "Moved to savings"],
-  [26, 12, 0, "received", "kwame", 15_000, "Camera lens"],
-  [27, 15, 38, "card", "Fern & Field Home", 5_460, "Online", "Shopping"],
-  [28, 19, 21, "sent", "zoec", 4_800, "Pottery class", "Friends & family"],
-  [29, 9, 10, "card", "Bright Electric Co.", 9_324, "Online", "Bills & subscriptions"],
+  [421.3, "deposit", 1_000_000, CHECKING],
+  [420.9, "buy", "voo", 400_000],
+  [418.2, "buy", "aapl", 220_000],
+  [402.6, "buy", "msft", 200_000],
+  [371.4, "deposit", 850_000, CHECKING],
+  [370.8, "buy", "nvda", 400_000],
+  [355.1, "buy", "btc", 260_000],
+  [333.7, "dividend", "voo", 1_910],
+  [322.4, "buy", "meta", 120_000],
+  [301.5, "deposit", 600_000, CHECKING],
+  [300.7, "buy", "xau", 170_000],
+  [288.2, "buy", "amzn", 180_000],
+  [276.9, "buy", "sol", 90_000],
+  [262.3, "buy", "vnq", 200_000],
+  [243.6, "dividend", "voo", 1_935],
+  [231.2, "deposit", 650_000, SAVINGS],
+  [230.5, "buy", "nvda", 230_000],
+  [221.8, "buy", "bnd", 180_000],
+  [214.4, "sell", "sol", 1],
+  [203.1, "buy", "tsla", 160_000],
+  [190.6, "interest", "bnd", 571],
+  [178.3, "buy", "eth", 170_000],
+  [171.9, "dividend", "vnq", 1_897],
+  [152.6, "dividend", "voo", 1_958],
+  [146.2, "deposit", 500_000, CHECKING],
+  [145.4, "buy", "voo", 240_000],
+  [132.7, "buy", "aapl", 120_000],
+  [128.5, "interest", "bnd", 574],
+  [104.8, "sell", "meta", 1],
+  [97.3, "transfer", 100_000],
+  [83.2, "buy", "tsla", 130_000],
+  [80.1, "dividend", "vnq", 2_076],
+  [71.6, "deposit", 600_000, CHECKING],
+  [70.9, "buy", "btc", 190_000],
+  [61.4, "dividend", "voo", 3_236],
+  [58.3, "withdrawal", 120_000, CHECKING],
+  [49.7, "buy", "msft", 110_000],
+  [36.2, "interest", "bnd", 578],
+  [33.5, "sell", "nvda", 0.18],
+  [27.8, "deposit", 250_000, CHECKING],
+  [26.1, "buy", "amzn", 100_000],
+  [17.4, "dividend", "aapl", 468],
+  [12.6, "dividend", "msft", 663],
+  [8.3, "buy", "xau", 60_000],
+  [5.2, "interest", "bnd", 579],
+  [2.4, "buy", "voo", 150_000],
 ];
 
+const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
 export function makeReference(seed?: number) {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let out = "";
   let n = seed ?? 0;
   for (let i = 0; i < 8; i++) {
-    if (seed === undefined) {
-      out += alphabet[crypto.getRandomValues(new Uint8Array(1))[0] % alphabet.length];
-    } else {
-      n = (n * 1_103_515_245 + 12_345) % 2_147_483_648;
-      out += alphabet[Math.floor(n / 65_536) % alphabet.length];
-    }
+    if (seed === undefined) n = crypto.getRandomValues(new Uint32Array(1))[0];
+    else n = (n * 1_103_515_245 + 12_345) % 2_147_483_648;
+    out += REFERENCE_ALPHABET[Math.floor(n / 65_536) % REFERENCE_ALPHABET.length];
   }
   return `${brand.referencePrefix}-${out.slice(0, 4)}-${out.slice(4)}`;
 }
 
-export function seedTransactions(now: number): Transaction[] {
-  return rows
-    .map(([ago, hour, minute, kind, who, amount, note, category, status], i) => {
-      const contact = seedContacts.find((c) => c.username === who);
-      const date = new Date(now - ago * DAY);
-      date.setHours(hour, minute, 0, 0);
-      const source =
-        kind === "card" ? CARD_SOURCE : kind === "deposit" ? BANK_SOURCE : BALANCE_SOURCE;
-      return {
-        id: `seed-${i}`,
-        reference: makeReference(i * 7919 + 101),
-        kind,
-        direction: kind === "received" || kind === "deposit" ? "in" : "out",
-        status: status ?? "completed",
-        amount,
-        fee: 0,
-        title: contact?.name ?? who,
-        username: contact?.username,
-        contactId: contact?.id,
-        color: contact?.color,
-        note,
-        category,
-        failureReason: status === "failed" ? "The simulated network declined this payment." : undefined,
-        source,
-        createdAt: Math.min(date.getTime(), now - 60_000),
-      } satisfies Transaction;
-    })
-    .sort((a, b) => b.createdAt - a.createdAt);
+/** Builds the sample ledger. Every trade fills at the simulated price for its moment. */
+export function seedTransactions(epoch: number): Transaction[] {
+  const held = new Map<string, number>();
+  const out = rows.map((row, i): Transaction => {
+    const createdAt = epoch - Math.round(row[0] * DAY);
+    const base = { id: `seed-${i}`, reference: makeReference(i * 7919 + 101), status: "completed" as const, createdAt };
+    switch (row[1]) {
+      case "deposit":
+      case "withdrawal":
+        return { ...base, kind: row[1], amount: row[2], account: row[3] };
+      case "transfer":
+        return { ...base, kind: "transfer", amount: row[2], to: "reserve" };
+      case "dividend":
+      case "interest":
+        return { ...base, kind: row[1], assetId: row[2], amount: row[3] };
+      case "buy": {
+        const price = priceAt(row[2], createdAt, epoch);
+        const units = unitsFor(row[3], price);
+        held.set(row[2], (held.get(row[2]) ?? 0) + units);
+        return { ...base, kind: "buy", assetId: row[2], amount: row[3], price, units };
+      }
+      case "sell": {
+        const price = priceAt(row[2], createdAt, epoch);
+        const owned = held.get(row[2]) ?? 0;
+        const units = row[3] === 1 ? owned : Math.round((owned * row[3]) / (UNIT / 1000)) * (UNIT / 1000);
+        held.set(row[2], owned - units);
+        return { ...base, kind: "sell", assetId: row[2], amount: valueOf(units, price), price, units };
+      }
+    }
+  });
+  return out.reverse();
 }
 
-function requestFrom(id: string, username: string, amount: number, reason: string, createdAt: number): MoneyRequest {
-  const c = seedContacts.find((x) => x.username === username)!;
-  return {
-    id, contactId: c.id, name: c.name, username, color: c.color,
-    amount, reason, status: "pending", createdAt,
-  };
-}
-
-export function seedRequests(now: number): MoneyRequest[] {
+export function seedNotifications(epoch: number): AppNotification[] {
+  const at = (days: number) => epoch - Math.round(days * DAY);
+  const id = (kind: Row[1], days: number) => `seed-${rows.findIndex((r) => r[1] === kind && r[0] === days)}`;
   return [
-    requestFrom("r-1", "ethanpark", 3_600, "Gas for the road trip", now - 26 * 3_600_000),
-    requestFrom("r-2", "chlomartin", 7_500, "Your share of the Airfield tickets", now - 3 * DAY),
+    { id: "n-1", topic: "orders", title: "Order filled: Vanguard S&P 500", body: "You invested $1,500.00 in VOO.", createdAt: at(2.4), read: false, transactionId: id("buy", 2.4) },
+    { id: "n-2", topic: "income", title: "Interest from Vanguard Total Bond", body: "$5.79 was added to your available cash.", createdAt: at(5.2), read: false, transactionId: id("interest", 5.2) },
+    { id: "n-3", topic: "income", title: "Dividend from Microsoft", body: "$6.63 was added to your available cash.", createdAt: at(12.6), read: true, transactionId: id("dividend", 12.6) },
+    { id: "n-4", topic: "account", title: "Your practice portfolio is open", body: "Prices, funds and returns are simulated, so you can learn without risk.", createdAt: at(421.3), read: true },
   ];
 }
-
-export function seedNotifications(now: number): AppNotification[] {
-  return [
-    {
-      id: "n-1", topic: "payments", title: "Marcus Bennett paid you $120.00",
-      body: "Concert tickets", createdAt: now - 2 * DAY, read: false, transactionId: "seed-3",
-    },
-    {
-      id: "n-2", topic: "requests", title: "Request sent to Ethan Park",
-      body: "$36.00 for gas for the road trip", createdAt: now - 26 * 3_600_000, read: false,
-    },
-    {
-      id: "n-3", topic: "account", title: `Welcome to ${brand.name}`,
-      body: "Everything here is simulated. Explore freely, no real money moves.",
-      createdAt: now - 20 * DAY, read: true,
-    },
-  ].sort((a, b) => b.createdAt - a.createdAt) as AppNotification[];
-}
-
-export interface Merchant {
-  name: string;
-  channel: "In store" | "Online" | "Contactless" | "International";
-  amount: number;
-  category: NonNullable<Transaction["category"]>;
-}
-
-export const merchants: Merchant[] = [
-  { name: "Citrine Coffee", channel: "Contactless", amount: 685, category: "Food & drink" },
-  { name: "Greenway Market", channel: "In store", amount: 5_420, category: "Groceries" },
-  { name: "Northline Outfitters", channel: "Online", amount: 14_800, category: "Shopping" },
-  { name: "Atelier Lumen, Paris", channel: "International", amount: 9_250, category: "Shopping" },
-  { name: "Halcyon Electronics", channel: "In store", amount: 129_900, category: "Shopping" },
-];
-
-export interface Offer {
-  id: string;
-  merchant: string;
-  percent: number;
-  title: string;
-  detail: string;
-  color: string;
-}
-
-export const offers: Offer[] = [
-  { id: "o-coffee", merchant: "Citrine Coffee", percent: 15, title: "15% off", detail: "Any order at Citrine Coffee", color: "#B54708" },
-  { id: "o-market", merchant: "Greenway Market", percent: 5, title: "5% off", detail: "Groceries at Greenway Market", color: "#2E6B30" },
-  { id: "o-outfit", merchant: "Northline Outfitters", percent: 10, title: "10% off", detail: "Online at Northline Outfitters", color: "#3B4CCA" },
-];

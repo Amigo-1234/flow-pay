@@ -4,10 +4,9 @@ import { useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { tabs } from "@/components/app/nav";
+import { lastPath, recordPath } from "@/lib/navigation";
 
-/** Remembered between screens so a push slides forward and a pop slides back. */
-let previous: string | null = null;
-
+/** Tabs slide sideways in order; anything deeper pushes in from the right. */
 function rank(path: string) {
   const tab = tabs.findIndex((t) => t.href === path);
   return tab >= 0 ? tab : 10 + path.split("/").length;
@@ -15,13 +14,11 @@ function rank(path: string) {
 
 export default function Template({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const from = previous;
+  const from = lastPath();
   const moved = from !== null && from !== pathname;
   const direction = moved && rank(pathname) < rank(from) ? -1 : 1;
 
-  useEffect(() => {
-    previous = pathname;
-  }, [pathname]);
+  useEffect(() => recordPath(pathname), [pathname]);
 
   return (
     <motion.div

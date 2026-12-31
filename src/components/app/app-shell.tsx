@@ -5,42 +5,69 @@ import { usePathname } from "next/navigation";
 import { MotionConfig } from "framer-motion";
 import { Toaster } from "@/components/ui/sonner";
 import { brand } from "@/config/brand";
-import { useBank } from "@/store/bank";
+import { useAccount } from "@/store/account";
 import { useUi } from "@/store/ui";
 import { BottomNav, SideNav } from "./nav";
 import { ShellSkeleton } from "./shell-skeleton";
 import { TransactionSheet } from "./transaction-sheet";
-import { WalletSheet } from "@/components/money/wallet-sheet";
 import { FlowHost } from "@/components/flow/flow-host";
-import { cn } from "@/lib/utils";
 
-/** Always on top, on every screen, sheet and receipt. */
-function DemoBadge() {
+/** Stays above every screen, sheet and receipt. */
+function PracticeLabel() {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+7px)] z-[100] flex justify-center">
       <p
-        data-testid="demo-badge"
-        className="pointer-events-none rounded-full bg-white/75 px-2.5 py-[3px] text-[11px] leading-4 font-medium tracking-normal text-black/70 backdrop-blur-md dark:bg-neutral-800/85 dark:text-white/75"
+        data-testid="practice-label"
+        className="flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-0.5 text-[12px] leading-4 font-medium text-muted-foreground backdrop-blur-md"
       >
-        {brand.demoLabel}
+        <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+        {brand.practiceLabel}
       </p>
     </div>
   );
 }
 
+const TICK_MS = 4_000;
+const CHART_MS = 60_000;
+
+/** Moves simulated prices along and completes withdrawals that are due. */
+function useMarketClock() {
+  const hydrated = useUi((s) => s.hydrated);
+  useEffect(() => {
+    if (!hydrated) return;
+    const tick = () => {
+      if (document.hidden) return;
+      const now = Date.now();
+      const ui = useUi.getState();
+      ui.set(now - ui.chartNow >= CHART_MS ? { now, chartNow: now } : { now });
+      useAccount.getState().settleDue(now);
+    };
+    const id = setInterval(tick, TICK_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [hydrated]);
+}
+
 function useBoot() {
   useEffect(() => {
     const boot = async () => {
-      await useBank.persist.rehydrate();
-      const s = useBank.getState();
-      // Writes the seeded account on first visit so its dates stay put.
-      useBank.setState({ balanceHidden: s.settings.hideBalanceOnOpen || s.balanceHidden });
-      useUi.getState().set({ hydrated: true });
+      await useAccount.persist.rehydrate();
+      const s = useAccount.getState();
+      // Writes the sample portfolio on first visit so its dates and prices stay put.
+      useAccount.setState({ balanceHidden: s.settings.hideBalanceOnOpen || s.balanceHidden });
+      // A brand new portfolio opens at its exact starting value.
+      const now = Math.max(Date.now(), s.epoch);
+      const start = now - s.epoch < 5_000 ? s.epoch : now;
+      useAccount.getState().settleDue(now);
+      useUi.getState().set({ hydrated: true, now: start, chartNow: start });
     };
     void boot();
-    // Keep several open tabs on the same balance.
+    // Keep several open tabs on the same portfolio.
     const onStorage = (e: StorageEvent) => {
-      if (e.key === brand.storageKey && e.newValue) void useBank.persist.rehydrate();
+      if (e.key === brand.storageKey && e.newValue) void useAccount.persist.rehydrate();
     };
     window.addEventListener("storage", onStorage);
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
@@ -50,9 +77,9 @@ function useBoot() {
   }, []);
 }
 
-function useDocumentTheme(brandTone: boolean) {
-  const theme = useBank((s) => s.settings.theme);
-  const reduceMotion = useBank((s) => s.settings.reduceMotion);
+function useDocumentTheme() {
+  const theme = useAccount((s) => s.settings.theme);
+  const reduceMotion = useAccount((s) => s.settings.reduceMotion);
   const hydrated = useUi((s) => s.hydrated);
   useEffect(() => {
     if (!hydrated) return;
@@ -62,16 +89,15 @@ function useDocumentTheme(brandTone: boolean) {
       const dark = theme === "dark" || (theme === "system" && query.matches);
       root.classList.toggle("dark", dark);
       root.style.colorScheme = dark ? "dark" : "light";
-      root.dataset.tone = brandTone ? "brand" : "";
       root.dataset.motion = reduceMotion ? "reduce" : "";
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute("content", brandTone ? brand.colors.primary : dark ? "#000000" : "#ffffff");
+        ?.setAttribute("content", dark ? "#0a0f0d" : "#f7f9f8");
     };
     apply();
     query.addEventListener("change", apply);
     return () => query.removeEventListener("change", apply);
-  }, [theme, reduceMotion, brandTone, hydrated]);
+  }, [theme, reduceMotion, hydrated]);
 }
 
 /** Tracks the space above the on-screen keyboard for full-screen views. */
@@ -91,33 +117,32 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const hydrated = useUi((s) => s.hydrated);
   const flowOpen = useUi((s) => s.flow !== null);
-  const reduceMotion = useBank((s) => s.settings.reduceMotion);
-  const onPay = pathname === "/pay";
+  const reduceMotion = useAccount((s) => s.settings.reduceMotion);
   useBoot();
-  useDocumentTheme(onPay);
+  useMarketClock();
+  useDocumentTheme();
   useVisualViewport();
 
   // Leaving a screen closes anything stacked above it.
   useEffect(() => {
-    useUi.getState().set({ flow: null, transactionId: null, walletSheet: null });
+    useUi.getState().set({ flow: null, transactionId: null });
   }, [pathname]);
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
-      <DemoBadge />
-      {!onPay ? <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-(--bar-top) bg-background lg:left-64" /> : null}
-      <div inert={flowOpen} className="lg:pl-64">
-        <SideNav brandTone={onPay} />
-        <main className={cn("relative", !onPay && "pt-(--bar-top) pb-[calc(var(--nav-height)+24px)] lg:pb-16")}>
-          {hydrated ? children : <ShellSkeleton pathname={pathname} />}
+      <PracticeLabel />
+      <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-(--bar-top) bg-background lg:left-60" />
+      <div inert={flowOpen} className="lg:pl-60">
+        <SideNav />
+        <main className="relative pt-(--bar-top) pb-[calc(var(--nav-height)+28px)] lg:pb-16">
+          {hydrated ? children : <ShellSkeleton />}
         </main>
-        <BottomNav brandTone={onPay} />
+        <BottomNav />
       </div>
       {hydrated ? (
         <>
           <FlowHost />
           <TransactionSheet />
-          <WalletSheet />
         </>
       ) : null}
       <Toaster position="top-center" offset={{ top: 40 }} mobileOffset={{ top: "calc(var(--safe-top) + 38px)" }} duration={2600} />

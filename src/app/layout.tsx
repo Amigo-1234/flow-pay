@@ -8,7 +8,7 @@ import "./globals.css";
 const geist = Geist({ variable: "--font-app", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: `${brand.name} demo`, template: `%s · ${brand.name} demo` },
+  title: { default: `${brand.name} practice portfolio`, template: `%s · ${brand.name}` },
   description: brand.description,
   applicationName: brand.name,
   robots: { index: false, follow: false },
@@ -22,7 +22,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#ffffff",
+  themeColor: "#f7f9f8",
 };
 
 /** Applies the saved theme before first paint so dark mode never flashes white. */
@@ -36,8 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       style={
         {
           "--brand": brand.colors.primary,
-          "--on-brand": brand.colors.onPrimary,
-          "--brand-ink": brand.colors.primaryText,
+          "--deep": brand.colors.deep,
         } as CSSProperties
       }
       suppressHydrationWarning

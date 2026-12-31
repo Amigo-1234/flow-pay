@@ -1,5 +1,5 @@
-// Network-first cache so the installed demo still opens offline.
-const CACHE = "demo-shell-v1";
+// Network-first cache so the installed app still opens offline.
+const CACHE = "practice-shell-v2";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
   event.waitUntil(

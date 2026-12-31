@@ -1,35 +1,29 @@
 "use client";
 
 import { create } from "zustand";
-import type { Cents } from "@/lib/money";
 
-export interface Flow {
-  mode: "pay" | "request";
-  amount: Cents;
-  contactId?: string;
-  note?: string;
-}
+export type Flow =
+  | { type: "deposit" | "withdraw" | "transfer" }
+  | { type: "order"; side: "buy" | "sell"; assetId?: string };
 
 interface UiState {
   hydrated: boolean;
-  /** Keypad text on the payment screen. */
-  raw: string;
-  /** Person preselected from another screen. */
-  payTo: string | null;
+  /** Live clock for simulated prices, updated every few seconds. */
+  now: number;
+  /** Slower clock for charts and sparklines. */
+  chartNow: number;
   flow: Flow | null;
   transactionId: string | null;
-  walletSheet: "add" | "withdraw" | null;
-  activityView: "activity" | "requests";
+  focusSearch: boolean;
   set: (patch: Partial<Omit<UiState, "set">>) => void;
 }
 
 export const useUi = create<UiState>((set) => ({
   hydrated: false,
-  raw: "0",
-  payTo: null,
+  now: 0,
+  chartNow: 0,
   flow: null,
   transactionId: null,
-  walletSheet: null,
-  activityView: "activity",
+  focusSearch: false,
   set: (patch) => set(patch),
 }));

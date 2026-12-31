@@ -9,28 +9,29 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { brand } from "@/config/brand";
-import { useBank } from "@/store/bank";
+import { useAccount } from "@/store/account";
 
 const questions = [
-  ["Is any of this real money?", `No. ${brand.name} is a prototype. Every balance, person, card and payment is made up and stays in this browser.`],
-  ["What is my demo PIN?", `It starts as ${brand.defaultPin}. You can change it in Settings. If you forget it, resetting the demo account brings back ${brand.defaultPin}.`],
-  ["Why did my payment fail?", "Either the next payment was set to fail in Demo settings, or the amount was more than your virtual balance. Failed payments never take money."],
-  ["Can I cancel a payment?", "Yes, while it is pending. Open it in Activity and choose Cancel payment. The money returns to your balance."],
-  ["Why was my card declined?", "Check whether the card is frozen, whether that type of purchase is on, and your spending limits. The transaction shows the exact reason."],
-  ["Where is my data kept?", "In your browser’s local storage. Clearing site data or resetting the demo account removes it."],
+  ["Is any of this real money?", `No. ${brand.name} is a practice platform. Prices, funds, trades and returns are simulated and stay in this browser.`],
+  ["Where do the prices come from?", "They are generated on your device to behave like real markets, including falls. They do not follow actual market prices."],
+  ["How is my return worked out?", "Your total return is the gain or loss on what you hold, plus booked results from sales, plus dividends and interest. Deposits and withdrawals are left out."],
+  ["What is average purchase price?", "The total you paid for the units you still hold, divided by the number of units. Buying more at a different price moves it."],
+  ["What is my PIN?", `It starts as ${brand.defaultPin}. You can change it from Profile. Resetting everything brings it back to ${brand.defaultPin}.`],
+  ["Why is my withdrawal still processing?", "Practice withdrawals take about a minute, so you can see each stage. You can cancel while one is processing."],
+  ["Why was my order rejected?", "The next order was set to be rejected in Practice settings. No funds or units move when that happens."],
 ];
 
 export function HelpScreen() {
   const [open, setOpen] = useState<number | null>(0);
   const [message, setMessage] = useState("");
-  const notify = useBank((s) => s.notify);
+  const notify = useAccount((s) => s.notify);
 
   const send = (e: FormEvent) => {
     e.preventDefault();
     if (!message.trim()) return;
-    notify({ topic: "account", title: "We got your message", body: `“${message.trim().slice(0, 80)}” was logged as a demo support note.` });
+    notify({ topic: "account", title: "We got your message", body: `“${message.trim().slice(0, 80)}” was saved on this device as a practice message.` });
     setMessage("");
-    toast.success("Demo message logged. Nothing was sent.");
+    toast.success("Message saved on this device. Nothing was sent.");
   };
 
   return (
@@ -53,9 +54,9 @@ export function HelpScreen() {
         ))}
       </div>
       <form onSubmit={send} className="mt-9 grid gap-3">
-        <Label htmlFor="message" className="text-[20px] font-bold tracking-tight">Message demo support</Label>
-        <Textarea id="message" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={500} placeholder="What went wrong?" className="min-h-28" />
-        <Button size="xl" type="submit" disabled={!message.trim()}>Send demo message</Button>
+        <Label htmlFor="message" className="text-[20px] font-bold tracking-tight">Contact support</Label>
+        <Textarea id="message" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={500} placeholder="What can we help with?" className="min-h-28" />
+        <Button size="xl" type="submit" disabled={!message.trim()}>Save message</Button>
       </form>
     </SubScreen>
   );

@@ -14,7 +14,7 @@ export function PersonAvatar({
       {image ? <AvatarImage src={image} alt="" /> : null}
       <AvatarFallback
         className="@container font-semibold text-white"
-        style={{ backgroundColor: color ?? "#0a0a0a" }}
+        style={{ backgroundColor: color ?? "var(--deep)" }}
       >
         <span className="text-[36cqw] leading-none tracking-tight">{initials(name)}</span>
       </AvatarFallback>
