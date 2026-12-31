@@ -8,7 +8,7 @@ import "./globals.css";
 const geist = Geist({ variable: "--font-app", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: `${brand.name} practice portfolio`, template: `%s · ${brand.name}` },
+  title: { default: brand.name, template: `%s · ${brand.name}` },
   description: brand.description,
   applicationName: brand.name,
   robots: { index: false, follow: false },

@@ -7,8 +7,6 @@ export const brand = {
   name: "Flowvest",
   tagline: "Build wealth with a clear view.",
   description: "Practice building a dollar investment portfolio with simulated prices and funds.",
-  /** Shown on every screen. Keep it: it tells people no real money is involved. */
-  practiceLabel: "Practice portfolio",
 
   colors: {
     /** Growth accent: charts, highlights, active states. */

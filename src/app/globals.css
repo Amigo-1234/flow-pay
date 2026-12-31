@@ -90,7 +90,7 @@
   --series-cash: #a3ada8;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --bar-top: calc(var(--safe-top) + 30px);
+  --bar-top: calc(var(--safe-top) + 12px);
   --nav-height: calc(64px + var(--safe-bottom));
 }
 

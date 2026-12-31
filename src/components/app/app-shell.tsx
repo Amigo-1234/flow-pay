@@ -12,21 +12,6 @@ import { ShellSkeleton } from "./shell-skeleton";
 import { TransactionSheet } from "./transaction-sheet";
 import { FlowHost } from "@/components/flow/flow-host";
 
-/** Stays above every screen, sheet and receipt. */
-function PracticeLabel() {
-  return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+7px)] z-[100] flex justify-center">
-      <p
-        data-testid="practice-label"
-        className="flex items-center gap-1.5 rounded-full bg-background/80 px-2.5 py-0.5 text-[12px] leading-4 font-medium text-muted-foreground backdrop-blur-md"
-      >
-        <span className="size-1.5 rounded-full bg-brand" aria-hidden />
-        {brand.practiceLabel}
-      </p>
-    </div>
-  );
-}
-
 const TICK_MS = 4_000;
 const CHART_MS = 60_000;
 
@@ -130,7 +115,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
-      <PracticeLabel />
       <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-(--bar-top) bg-background lg:left-60" />
       <div inert={flowOpen} className="lg:pl-60">
         <SideNav />

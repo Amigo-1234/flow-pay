@@ -3,7 +3,7 @@ import { brand } from "@/config/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${brand.name} practice portfolio`,
+    name: brand.name,
     short_name: brand.name,
     description: brand.description,
     start_url: "/",

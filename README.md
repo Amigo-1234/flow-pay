@@ -26,6 +26,6 @@ Practice PIN: `1234`
 
 ## Rebrand
 
-Edit `src/config/brand.ts` (name, colours, logo, practice label, PIN), then run `npm run icons`.
+Edit `src/config/brand.ts` (name, colours, logo, PIN), then run `npm run icons`.
 
 Built with Next.js, TypeScript, Tailwind CSS, shadcn/ui, Framer Motion, d3-shape and Zustand.
